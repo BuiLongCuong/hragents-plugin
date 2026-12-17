@@ -78,7 +78,7 @@ const statePath = path.join(root, ".claude", "state", "current-id");
 const cur = fs.existsSync(statePath) ? fs.readFileSync(statePath, "utf8").trim() : "";
 if (!cur) {
   deny(`BLOCKED: no approved ID, so ${rel} cannot be edited. ` +
-    "Write the requirement and the prompt, then the approver runs /hragents:chot <ID>. " +
+    "Run /hragents:prompt <ID> to write the prompt, then the approver runs /hragents:chot <ID>. " +
     "Small fixes (typo, config) use an ID like HOTFIX-001 and still need approval.");
 }
 

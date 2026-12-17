@@ -7,6 +7,9 @@ argument-hint: "<ID>  e.g. ROOM-001"
 
 ID: $ARGUMENTS (format `ROOM-001`, `PAY-005`, `HOTFIX-001`: 2 to 6 uppercase letters or digits, a dash, 3 digits).
 
+## Bootstrap (automatic)
+The project is bootstrapped automatically: first run `node "${CLAUDE_PLUGIN_ROOT}/scripts/bootstrap.cjs"`. It creates any missing `docs/requirements/_TEMPLATE.md`, `docs/prompts/_TEMPLATE.md`, `docs/plans/.gitkeep`, `docs/approval-log.csv`, `.gitignore` entries and `.claude/state/`, and never overwrites existing files. No `/hragents:init` is needed.
+
 ## Preconditions
 1. `docs/requirements/<ID>.md` exists (including a "Flow" section) and the user has agreed to its content. If not: stop and tell the user to write the requirement with brainstorming first.
 2. A plan from writing-plans exists at `docs/plans/<ID>.md`. If not: run writing-plans first.

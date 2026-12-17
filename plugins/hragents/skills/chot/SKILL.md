@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 The user just typed `/hragents:chot $ARGUMENTS`.
 
+The project is bootstrapped automatically: the command below creates any missing `docs/` files, templates, approval log and `.gitignore` entries first (never overwriting). No `/hragents:init` is needed.
+
 Steps:
 1. Split `$ARGUMENTS`. The first word is the ID and must match `^[A-Z0-9]{2,6}-[0-9]{3}$`. If it does not, stop and report the error; run nothing.
 2. If only the ID is given, run exactly one command:

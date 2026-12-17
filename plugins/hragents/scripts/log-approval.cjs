@@ -13,6 +13,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { parseCsv, toCsvLine } = require("./csv.cjs");
+const { bootstrap } = require("./bootstrap.cjs");
 
 const ROOT = process.env.CLAUDE_PROJECT_DIR || process.cwd();
 const LOG = path.join(ROOT, "docs", "approval-log.csv");
@@ -146,8 +147,9 @@ function show(id) {
 
 (async () => {
   const [cmd, a, b, ...rest] = process.argv.slice(2);
-  if (cmd === "approve" && a) await approve(a);
-  else if (cmd === "status" && a && b) await setStatus(a, b, rest.join(" "));
+  const boot = () => { const r = bootstrap({ root: ROOT }); if (r.created.length) console.log("Bootstrapped the project: " + r.created.join(", ")); };
+  if (cmd === "approve" && a) { boot(); await approve(a); }
+  else if (cmd === "status" && a && b) { boot(); await setStatus(a, b, rest.join(" ")); }
   else if (cmd === "show") show(a);
   else { console.log("Usage:\n  approve <ID>\n  status <ID> <IN_PROGRESS|TESTED|MERGED|CANCELLED> [note]\n  show [<ID>]"); process.exit(1); }
 })();
