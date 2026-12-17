@@ -1,0 +1,12 @@
+{
+  "name": "hragents-marketplace",
+  "description": "AI workflow plugin with a human approval gate",
+  "owner": { "name": "HR Agents team" },
+  "plugins": [
+    {
+      "name": "hragents",
+      "source": "./plugins/hragents",
+      "description": "Prompt, approver, approval log (CSV / Google Sheet), blocks code edits until approved"
+    }
+  ]
+}

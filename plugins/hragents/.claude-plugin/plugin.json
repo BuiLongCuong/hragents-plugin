@@ -1,0 +1,6 @@
+{
+  "name": "hragents",
+  "version": "0.2.0",
+  "description": "AI workflow with a human approval gate: prompt, approver (CSV / Google Sheet log), and a hook that blocks code edits until a task is approved. Works for React, Next.js, Node and Java projects.",
+  "author": { "name": "HR Agents team" }
+}
