@@ -14,7 +14,11 @@ Optional. Without the environment variables the log is written only to `docs/app
    ```
 7. Restart the terminal / Claude Code, run `/hragents:chot <ID>`; a new row appears in the sheet.
 
-Columns (same order as `docs/approval-log.csv`): ID, Version, Timestamp, Module, Title, Requirement, Prompt, Proposed by, Approved by, Status, Note.
-Statuses: APPROVED, IN_PROGRESS, TESTED, MERGED, CANCELLED. Every status change is a new row; old rows are never edited.
+8. Share the file: Viewer for people who only read it (e.g. a manager), Editor for people who may correct rows by hand.
+
+Columns (same order as `docs/approval-log.csv`, plus one): ID, Version, Timestamp, Module, Title, Requirement, Prompt, Prompt SHA-256, Proposed by, Approved by, Status, Note, Received at (server, UTC).
+Statuses: APPROVED, IN_PROGRESS, TESTED, MERGED, CANCELLED. Every status change is a new row; the script only appends and never edits a row. "Received at" is set by Google, not by the sending machine. The tab is not protected, so editors can change rows by hand; File -> Version history shows every manual change, and the CSV in git plus the SHA-256 remain the reference.
+
+Upgrading from 0.3.x: paste the new `apps-script.gs`, then Deploy -> Manage deployments -> edit -> Version: New version (the URL stays the same). Old 11-column rows stay as they are; add the "Prompt SHA-256" column header by hand if the tab already exists.
 
 Security note: anyone who knows the web app URL can call it, so the token is the only protection. Keep it secret and never commit it.

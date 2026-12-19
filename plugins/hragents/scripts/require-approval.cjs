@@ -58,6 +58,16 @@ for (const p of cfg.protected || []) {
   }
 }
 
+const logPath = path.join(root, "docs", "approval-log.csv");
+const logRows = () => (fs.existsSync(logPath) ? parseCsv(fs.readFileSync(logPath, "utf8")) : []);
+
+// An approved prompt is evidence of what the approver signed off: it is never edited in place.
+const pm = rel.match(/^docs\/prompts\/([A-Z0-9]{2,6}-\d{3})_v(\d+)\.md$/);
+if (pm && logRows().some((r) => r.id === pm[1] && r.version === "v" + pm[2])) {
+  deny(`BLOCKED: ${rel} was already approved and must stay exactly as approved (its SHA-256 is in the approval log). ` +
+    `Write the change into ${pm[1]}_v${Number(pm[2]) + 1}.md and have it approved again.`);
+}
+
 const globRe = (g) => new RegExp("^" + g.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*") + "$");
 const segs = rel.split("/");
 const base = segs[segs.length - 1];
@@ -82,12 +92,9 @@ if (!cur) {
     "Small fixes (typo, config) use an ID like HOTFIX-001 and still need approval.");
 }
 
-const logPath = path.join(root, "docs", "approval-log.csv");
 let status = null;
-if (fs.existsSync(logPath)) {
-  for (const row of parseCsv(fs.readFileSync(logPath, "utf8"))) {
-    if (row.id === cur) status = row.status; // the last row for an ID is its current status
-  }
+for (const row of logRows()) {
+  if (row.id === cur) status = row.status; // the last row for an ID is its current status
 }
 if (!(cfg.allowed_statuses || []).includes(status)) {
   deny(`BLOCKED: ID ${cur} is in status ${status || "not found in the approval log"}. ` +

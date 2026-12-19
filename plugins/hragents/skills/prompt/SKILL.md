@@ -26,6 +26,7 @@ The project is bootstrapped automatically: first run `node "${CLAUDE_PLUGIN_ROOT
 End with exactly this message: "The prompt is ready at `docs/prompts/<ID>_v<n>.md`. An authorized person should read it and run `/hragents:chot <ID>` to approve."
 
 Never:
-- run `/hragents:chot`, run the `approve` command of log-approval, or edit `docs/approval-log.csv` or `.claude/state/`;
+- run `/hragents:chot`, run the `approve` or `status` command of log-approval, or edit `docs/approval-log.csv` or `.claude/state/`;
+- edit a prompt version that is already in the approval log (create `v(n+1)` instead);
 - fill in or guess the approver's name;
 - start writing code before the ID is APPROVED (the hook will block it anyway).

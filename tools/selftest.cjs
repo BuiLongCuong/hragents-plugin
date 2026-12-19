@@ -31,7 +31,9 @@ check("(c) session-start prints valid JSON", ssj !== null, true);
 check("(c) hookEventName is SessionStart", ssj && ssj.hookSpecificOutput.hookEventName, "SessionStart");
 check("(c) additionalContext has the workflow", !!ssj && ssj.hookSpecificOutput.additionalContext.includes("Mandatory workflow"), true);
 const hj = JSON.parse(fs.readFileSync(path.join(plug, "hooks/hooks.json"), "utf8"));
-check("(c) SessionStart registered with startup|clear|compact", hj.hooks.SessionStart[0].matcher, "startup|clear|compact");
+check("(c) SessionStart registered with startup|resume|clear|compact", hj.hooks.SessionStart[0].matcher, "startup|resume|clear|compact");
+check("UserPromptExpansion runs chot-hook", JSON.stringify(hj.hooks.UserPromptExpansion).includes("chot-hook.cjs"), true);
+check("PreToolUse guards Bash|PowerShell", hj.hooks.PreToolUse.some((h) => h.matcher === "Bash|PowerShell"), true);
 
 console.log("--- bootstrap");
 const b1 = run("bootstrap.cjs"); check("(d) bootstrap runs", b1.status, 0);
@@ -110,6 +112,61 @@ check("folder mode: backend/ blocked", hook("backend/x.txt"), 2);
 check("folder mode: outside backend/ allowed", hook("src/App.tsx"), 0);
 fs.writeFileSync(path.join(proj, ".claude/gate.json"), JSON.stringify({ extra_code_extensions: [".yml"] }));
 check("extra .yml extension is gated", hook("backend/src/main/resources/application.yml"), 2);
+
+console.log("--- SHA-256 of the approved prompt");
+const crypto = require("crypto");
+const rowsNow = () => require(path.join(plug, "scripts", "csv.cjs")).parseCsv(read("docs/approval-log.csv"));
+const v1row = rowsNow().find((r) => r.id === "ROOM-001" && r.version === "v1");
+check("log has a prompt_sha256 column", read("docs/approval-log.csv").split("\n")[0].includes("prompt_sha256"), true);
+check("hash = SHA-256 of the prompt", v1row && v1row.prompt_sha256,
+  crypto.createHash("sha256").update(read("docs/prompts/ROOM-001_v1.md")).digest("hex"));
+fs.writeFileSync(path.join(proj, "docs/prompts/ROOM-001_v1.md"), read("docs/prompts/ROOM-001_v1.md").replace(/\n/g, "\r\n"));
+check("CRLF checkout gives the same hash (verify OK)", log("verify"), 0);
+check("hook blocks editing an approved prompt (v1)", hook("docs/prompts/ROOM-001_v1.md"), 2);
+check("hook blocks editing an approved prompt (v2)", hook("docs/prompts/ROOM-001_v2.md"), 2);
+check("hook allows a new draft v3", hook("docs/prompts/ROOM-001_v3.md"), 0);
+check("hook allows requirement edits", hook("docs/requirements/ROOM-001.md"), 0);
+
+fs.writeFileSync(path.join(proj, "docs/requirements/PAY-001.md"), "x");
+const fmP = `---\nid: PAY-001\nmodule: Payroll\ntitle: Tax\nrequirement: docs/requirements/PAY-001.md\nproposed_by: B <b@example.com>\n---\nround to 1 dong\n`;
+fs.writeFileSync(path.join(proj, "docs/prompts/PAY-001_v1.md"), fmP);
+check("approve PAY-001", log("approve", "PAY-001"), 0);
+fs.writeFileSync(path.join(proj, "docs/prompts/PAY-001_v1.md"), fmP.replace("1 dong", "1000 dong"));
+check("verify detects a changed approved prompt", log("verify"), 1);
+check("status refused while the approved prompt is changed", log("status", "PAY-001", "IN_PROGRESS"), 1);
+fs.writeFileSync(path.join(proj, "docs/prompts/PAY-001_v1.md"), fmP);
+check("status works again once restored", log("status", "PAY-001", "IN_PROGRESS"), 0);
+check("verify OK after restore", log("verify"), 0);
+
+console.log("--- /hragents:chot runs in the UserPromptExpansion hook");
+const chot = (name, args) => run("chot-hook.cjs", [], JSON.stringify({ hook_event_name: "UserPromptExpansion", command_name: name, command_args: args, cwd: proj }));
+const other = chot("superpowers:brainstorming", "x");
+check("other commands pass through", other.status === 0 && other.stdout === "", true);
+fs.writeFileSync(path.join(proj, "docs/requirements/REC-001.md"), "x");
+fs.writeFileSync(path.join(proj, "docs/prompts/REC-001_v1.md"), fmP.replace(/PAY-001/g, "REC-001"));
+const c1 = chot("hragents:chot", "REC-001");
+let c1j = null; try { c1j = JSON.parse(c1.stdout); } catch {}
+check("chot hook blocks the prompt (model never sees it)", c1j && c1j.decision, "block");
+check("chot hook approves", !!c1j && /APPROVED REC-001 v1/.test(c1j.reason), true);
+check("chot hook wrote the row", rowsNow().some((r) => r.id === "REC-001" && r.status === "APPROVED" && r.prompt_sha256.length === 64), true);
+const c2 = JSON.parse(chot("chot", "REC-001 IN_PROGRESS start").stdout);
+check("chot hook sets a status", /APPROVED -> IN_PROGRESS/.test(c2.reason), true);
+const c3 = JSON.parse(chot("hragents:chot", "bad id").stdout);
+check("chot hook rejects a bad ID without writing", c3.decision === "block" && /usage/.test(c3.reason), true);
+
+console.log("--- the shell is not a way around the gate");
+const sh = (command, tool = "Bash") => run("guard-bash.cjs", [], JSON.stringify({ tool_name: tool, tool_input: { command }, cwd: proj })).status;
+check("blocks log-approval approve", sh(`node "${S("log-approval.cjs")}" approve ROOM-009`), 2);
+check("blocks log-approval status", sh("node log-approval.cjs status ROOM-001 IN_PROGRESS"), 2);
+check("allows log-approval verify", sh("node log-approval.cjs verify"), 0);
+check("allows log-approval show", sh("node log-approval.cjs show PAY-001"), 0);
+check("blocks appending to the log", sh("echo x >> docs/approval-log.csv"), 2);
+check("blocks writing current-id", sh("Set-Content .claude/state/current-id ROOM-009", "PowerShell"), 2);
+check("blocks sed -i on an approved prompt", sh("sed -i s/1/2/ docs/prompts/PAY-001_v1.md"), 2);
+check("allows reading the log", sh("cat docs/approval-log.csv 2>/dev/null"), 0);
+check("allows git add of the log", sh("git add docs/approval-log.csv"), 0);
+check("allows writing a draft prompt", sh("echo x > docs/prompts/PAY-001_v2.md"), 0);
+check("allows ordinary commands", sh("./mvnw -q test > target/out.txt"), 0);
 
 console.log(run("log-approval.cjs", ["show"]).stdout.trim());
 console.log(`Result: ${pass} passed, ${fail} failed`);

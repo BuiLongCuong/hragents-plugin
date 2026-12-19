@@ -6,7 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const LOG_HEADER = "id,version,approved_at,module,title,requirement_file,prompt_file,proposed_by,approved_by,status,note\n";
+const LOG_HEADER = "id,version,approved_at,module,title,requirement_file,prompt_file,prompt_sha256,proposed_by,approved_by,status,note\n";
 const IGNORE_LINES = [".claude/state/current-id", ".claude/settings.local.json"];
 
 function bootstrap(opts = {}) {

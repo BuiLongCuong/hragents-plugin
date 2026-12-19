@@ -7,8 +7,8 @@ Designed to run alongside the superpowers plugin. Works right after install, wit
 | --- | --- |
 | SessionStart hook (automatic) | Injects the workflow text into every session (like superpowers), so nothing is appended to `CLAUDE.md` |
 | `/hragents:prompt <ID>` | Writes the execution prompt for an ID, then stops and waits for the approver |
-| `/hragents:chot <ID>` | The approver signs off (writes the CSV, and a Google Sheet if connected). `/hragents:chot <ID> TESTED <note>` changes the status |
-| Hook (automatic) | Blocks edits to code files until the ID is APPROVED |
+| `/hragents:chot <ID>` | The approver signs off: writes the CSV row with the SHA-256 of the approved prompt, and a Google Sheet row if connected. `/hragents:chot <ID> TESTED <note>` changes the status; `/hragents:chot verify` re-checks every approved prompt. It runs in a UserPromptExpansion hook, so it never goes through the model |
+| Hooks (automatic) | Block edits to code files until the ID is APPROVED; block edits to an approved prompt; block `log-approval approve/status` and writes to the log/state through Bash or PowerShell |
 | `/hragents:init` | Optional. Runs the bootstrap explicitly (`/hragents:init --gate` also creates `.claude/gate.json`). Never edits `CLAUDE.md` |
 
 ("chot" is Vietnamese for "finalize / sign off". Rename the skill folder `skills/chot` if you prefer, and update the references in the README and snippet.)
@@ -57,6 +57,14 @@ Examples: `app/[locale]/x/page.tsx`, `modules/acceptance/api/index.ts`, `compone
 - A key you set replaces the default for that key entirely (no merging). If you set `exempt_dirs`, list every folder you want exempt.
 - The AI cannot edit `gate.json` (the hook protects it); edit it by hand.
 
+## Audit trail (0.4.0)
+The log answers "who approved which exact prompt, when" and must hold up later:
+- **Who**: `approved_by` comes from git config. `/hragents:chot` runs in a `UserPromptExpansion` hook, which Claude Code fires only for a command a person typed, before the model sees it; the hook then blocks the prompt. The model has no path to approve: the skill has `disable-model-invocation`, and `guard-bash.cjs` blocks `log-approval approve|status` through Bash/PowerShell.
+- **Which text**: each approval stores `prompt_sha256` (SHA-256 of the prompt, line endings normalised to LF). An approved prompt file cannot be edited through the edit tools or obvious shell writes; a status change is refused if the file no longer matches its hash, and `log-approval.cjs verify` (or `/hragents:chot verify`) lists every approved prompt as OK or CHANGED.
+- **Where**: commit `docs/approval-log.csv` and the prompt right after approving; git history plus the append-only Google Sheet (with a server timestamp) make a rewritten row visible.
+
+An older log without the `prompt_sha256` column keeps working (rows are written in the file's own header order); add the column after `prompt_file` to store the hash in the CSV too.
+
 ## Google Sheet (optional)
 See `tools/google-sheet/README.md`. Without it, the log is only `docs/approval-log.csv` in each project.
 
@@ -64,7 +72,8 @@ See `tools/google-sheet/README.md`. Without it, the log is only `docs/approval-l
 `node tools/selftest.cjs` (Node 18+ and git). Expected: all cases pass, 0 failed.
 
 ## Known limits
-- The hook only blocks the file-editing tools (Edit, Write...). The AI can still write files through shell commands; a CI check that every PR references an approved ID is the natural second layer.
+- The shell guard is pattern matching: it stops mistakes and the obvious paths, not a determined attacker (e.g. an obfuscated script). The SHA-256, git history and the Sheet copy are what make tampering visible; a CI check that every PR references an approved ID is the natural extra layer.
+- `UserPromptExpansion` needs a recent Claude Code. On an older one `/hragents:chot` approves nothing and tells the user to run `log-approval.cjs` in a terminal.
 - The approver comes from the git config of the machine running the command; fine for a small trusted team.
 - The folder `docs` is skipped, so code placed in a folder named `docs` (e.g. `app/docs/page.tsx`) is not blocked; fix with `exempt_dirs` in `gate.json`.
 - Plugin structure was checked with `claude plugin validate` and a local install; the blocking behaviour inside a live Claude Code session (especially on Windows) should be confirmed once on your machine.
